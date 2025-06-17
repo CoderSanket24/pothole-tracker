@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Mobile Verification</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 1rem;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(to right, #a1c4fd, #c2e9fb);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+
+        .verification-container {
+            background: #fff;
+            padding: 2rem;
+            border-radius: 12px;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+            text-align: center;
+            width: 100%;
+            max-width: 400px;
+        }
+
+        h2 {
+            margin-top: 0;
+            color: #333;
+        }
+
+        input[type="text"],
+        input[type="number"] {
+            width: 100%;
+            padding: 0.75rem;
+            margin-top: 1rem;
+            border-radius: 8px;
+            border: 1px solid #ccc;
+            font-size: 1rem;
+        }
+
+        button {
+            width: 100%;
+            padding: 0.75rem;
+            margin-top: 1rem;
+            background-color: #007bff;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: background-color 0.3s ease;
+        }
+
+        button:hover {
+            background-color: #0056b3;
+        }
+
+        .otp-section {
+            display: none;
+        }
+
+        .message {
+            margin-top: 1rem;
+            color: green;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="verification-container">
+        <h2>📱 Verify Your Mobile Number</h2>
+
+        <form method="POST" id="mobileForm">
+            {% csrf_token %}
+            <input type="text" name="mobile" id="mobile" placeholder="Enter Mobile Number" required pattern="[0-9]{10}">
+
+            <button type="button" onclick="sendOTP()">Send OTP</button>
+
+            <div class="otp-section" id="otpSection">
+                <input type="number" name="otp" id="otp" placeholder="Enter OTP" required>
+                <button type="submit">Verify OTP</button>
+            </div>
+        </form>
+
+        <p class="message" id="message"></p>
+    </div>
+
+    <script>
+        function sendOTP() {
+            const mobile = document.getElementById("mobile").value;
+            if (!/^[0-9]{10}$/.test(mobile)) {
+                alert("Please enter a valid 10-digit mobile number.");
+                return;
+            }
+
+            // You'd typically make an API call here
+            document.getElementById("otpSection").style.display = "block";
+            document.getElementById("message").textContent = "OTP sent to " + mobile;
+        }
+    </script>
+</body>
+
+</html>

@@ -26,6 +26,27 @@ model = YOLO("yolov8/model1_50epoch.pt")
 def home(request):
     return render(request, 'home.html')
 
+def index(request):
+    return render(request, 'index.html')
+
+def mobile_view(request):
+    if request.method == 'POST':
+        mobile = request.POST.get('mobile')
+        otp = request.POST.get('otp')
+        if otp == '1234' and mobile == '9167013874':
+            return redirect('report')
+    return render(request, 'mobile_verification.html')
+
+def email_login(request):
+    if request.method == 'POST':
+        email = request.POST.get('email')
+        password = request.POST.get('password')
+        if email == 'sanket.botre24@vit.edu' and password == 'password123':
+            return redirect('officer_dashboard')
+        else:
+            return render(request, 'email_login.html', {'error': 'Invalid email or password.'})
+    return render(request, 'email_login.html')
+
 def officer_dashboard(request):
     # Fetch all detection reports from MongoDB
     reports = list(collection.find())  # newest first

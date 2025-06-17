@@ -23,11 +23,7 @@ from django.urls import path, include
 
 urlpatterns = [
     path('admin/', admin.site.urls),
-    path('', views.home, name='home'),
-    path('report/', views.report_view, name='report'),
-    path('success/', views.success_view, name='success'),
-    path('pothole/', include('pothole.urls')),
-    path('officer_dashboard/', views.officer_dashboard, name='officer_dashboard'),
+    path('', include('pothole.urls')),
 ]
 
 if settings.DEBUG:
