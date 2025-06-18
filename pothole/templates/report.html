@@ -1,107 +1,169 @@
+{% load static %}
 <!DOCTYPE html>
 <html lang="en">
 
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Pothole Report</title>
+  <meta charset="UTF-8">
+  <title>Report Pothole</title>
   <style>
     body {
-      margin: 0;
       font-family: Arial, sans-serif;
-      background: #f4f7f9;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      min-height: 100vh;
+      background-color: #f2f2f2;
+      padding: 40px;
     }
 
-    .form-container {
-      background: #fff;
-      padding: 2rem;
-      border-radius: 12px;
+    .container {
+      max-width: 700px;
+      margin: auto;
+      background: white;
+      padding: 30px;
+      border-radius: 10px;
       box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
-      width: 100%;
-      max-width: 400px;
     }
 
     h2 {
-      margin-top: 0;
       text-align: center;
-      color: #333;
+      margin-bottom: 30px;
     }
 
-    label {
-      font-weight: bold;
-      margin-top: 1rem;
-      display: block;
-      color: #333;
+    .option-box {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
     }
 
-    input[type="file"] {
-      display: block;
-      margin-top: 0.5rem;
-      margin-bottom: 1rem;
+    .card {
+      border: 1px dashed #3498db;
+      border-radius: 10px;
+      padding: 20px;
+      text-align: center;
+    }
+
+    video,
+    canvas,
+    img {
       width: 100%;
+      max-height: 300px;
+      border-radius: 10px;
+      margin: 15px 0;
     }
 
     button {
-      width: 100%;
-      padding: 0.75rem;
-      background-color: #007bff;
-      color: white;
+      padding: 10px 20px;
+      background-color: #3498db;
       border: none;
+      color: white;
+      font-size: 16px;
       border-radius: 6px;
-      font-size: 1rem;
       cursor: pointer;
-      transition: background-color 0.3s ease;
     }
 
-    button:disabled {
-      background-color: #ccc;
-      cursor: not-allowed;
+    button:hover {
+      background-color: #2980b9;
     }
 
-    p#status {
+    #locationStatus {
+      margin-top: 15px;
+      color: #333;
       text-align: center;
-      margin-top: 1rem;
-      color: #555;
     }
   </style>
 </head>
 
 <body>
-  <div class="form-container">
-    <h2>Report a Pothole</h2>
-    <form method="post" enctype="multipart/form-data" id="potholeForm">
+  <div class="container">
+    <h2>📍 Report a Pothole</h2>
+
+    <form id="potholeForm" method="post" enctype="multipart/form-data">
       {% csrf_token %}
-      <label>Take a photo:</label>
-      <input type="file" name="image" accept="image/*" capture="environment">
-
-      <label>Or record a video:</label>
-      <input type="file" name="video" accept="video/*" capture>
-
       <input type="hidden" name="latitude" id="id_latitude">
       <input type="hidden" name="longitude" id="id_longitude">
-
-      <button type="submit" id="submitBtn" disabled>Submit</button>
+      <input type="file" id="imageInput" name="image" accept="image/*" style="display: none;">
     </form>
 
-    <p id="status">Detecting your location...</p>
+    <div class="option-box">
+      <!-- Upload Option -->
+      <div class="card">
+        <h3>🖼️ Upload from Gallery</h3>
+        <input type="file" name="imageUpload" id="uploadImageInput" accept="image/*">
+        <button onclick="submitUpload()">Submit Uploaded Image</button>
+      </div>
+
+      <!-- Capture Option -->
+      <div class="card">
+        <h3>📸 Capture using Camera</h3>
+        <button id="startCameraBtn">Start Camera</button>
+        <video id="video" autoplay playsinline style="display: none;"></video>
+        <canvas id="canvas" style="display:none;"></canvas>
+        <button type="button" id="captureBtn" style="display: none;">Capture & Submit</button>
+      </div>
+    </div>
+
+    <p id="locationStatus">Detecting location...</p>
   </div>
 
   <script>
+    const video = document.getElementById('video');
+    const canvas = document.getElementById('canvas');
+    const imageInput = document.getElementById('imageInput');
+    const uploadInput = document.getElementById('uploadImageInput');
+    const captureBtn = document.getElementById('captureBtn');
+    const startCameraBtn = document.getElementById('startCameraBtn');
+    const form = document.getElementById('potholeForm');
+
+    // Geolocation
     if ("geolocation" in navigator) {
       navigator.geolocation.getCurrentPosition(function (position) {
-        document.getElementById('id_latitude').value = position.coords.latitude;
-        document.getElementById('id_longitude').value = position.coords.longitude;
-        document.getElementById('submitBtn').disabled = false;
-        document.getElementById('status').textContent = "Location detected.";
-      }, function () {
-        document.getElementById('status').textContent = "Please allow location access.";
+        document.getElementById("id_latitude").value = position.coords.latitude;
+        document.getElementById("id_longitude").value = position.coords.longitude;
+        document.getElementById("locationStatus").textContent = "✅ Location detected.";
+      }, function (error) {
+        document.getElementById("locationStatus").textContent = "❌ Location error: " + error.message;
       });
     } else {
-      document.getElementById('status').textContent = "Geolocation not supported.";
+      document.getElementById("locationStatus").textContent = "❌ Geolocation not supported.";
+    }
+
+    // Start camera manually
+    startCameraBtn.addEventListener('click', () => {
+      navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } })
+        .then(stream => {
+          video.srcObject = stream;
+          video.style.display = "block";
+          captureBtn.style.display = "inline-block";
+          startCameraBtn.style.display = "none";
+        })
+        .catch(err => alert("Camera access denied: " + err.message));
+    });
+
+    // Capture button
+    captureBtn.addEventListener('click', () => {
+      const context = canvas.getContext('2d');
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      context.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+      canvas.toBlob(function (blob) {
+        const file = new File([blob], "captured.jpg", { type: "image/jpeg" });
+        const dataTransfer = new DataTransfer();
+        dataTransfer.items.add(file);
+        imageInput.files = dataTransfer.files;
+        form.submit();
+      }, 'image/jpeg');
+    });
+
+    // Upload submission
+    function submitUpload() {
+      const uploadedFile = uploadInput.files[0];
+      if (!uploadedFile) {
+        alert("Please select an image to upload.");
+        return;
+      }
+
+      const dataTransfer = new DataTransfer();
+      dataTransfer.items.add(uploadedFile);
+      imageInput.files = dataTransfer.files;
+      form.submit();
     }
   </script>
 </body>

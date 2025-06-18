@@ -9,14 +9,14 @@ class PotholeReportForm(forms.ModelForm):
 
     class Meta:
         model = PotholeReport
-        fields = ['image', 'video', 'latitude', 'longitude']
+        fields = ['image', 'latitude', 'longitude']
 
     def clean(self):
         cleaned_data = super().clean()
         image = cleaned_data.get("image")
-        video = cleaned_data.get("video")
-        if not image and not video:
-            raise forms.ValidationError("Please upload an image or a video.")
+        if not image:
+            raise forms.ValidationError("Please upload an image.")
+        return cleaned_data
 
 class PotholeForm(forms.ModelForm):
     class Meta:
