@@ -1,7 +1,0 @@
-fastapi
-uvicorn
-ultralytics
-requests
-python-multipart
-pillow
-numpy
