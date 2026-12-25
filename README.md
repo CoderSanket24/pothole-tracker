@@ -74,10 +74,21 @@ Never commit real `.env` files or secrets.
 | :--- | :--- | :--- | :--- |
 | **Phase 1** | `feat/phase-1-repo-setup` | Completed | Monorepo skeleton, `.gitignore`, env templates, baseline `README.md` |
 | **Phase 2** | `feat/phase-2-ml-service` | Completed | Stateless FastAPI YOLOv8 worker + `pytest` |
-| **Phase 3** | `feat/phase-3-spring-backend` | Planned | Spring Boot REST API + PostgreSQL + Flyway + `RestClient` |
+| **Phase 3** | `feat/phase-3-spring-backend` | Completed | Spring Boot REST API + PostgreSQL + Flyway + `RestClient` |
 | **Phase 4** | `feat/phase-4-react-frontend` | Planned | React + TypeScript SPA (Detect, Map, Reports, Detail, Dashboard) |
 | **Phase 5** | `feat/phase-5-security-admin` | Planned | Spring Security JWT, state machine, `/admin` triage, `scripts/dev.ps1` |
 | **Phase 6** | `feat/phase-6-testing-polish` | Planned | Automated failure/integration tests & final interview docs |
+
+### Quick Start — `backend` (Phase 3)
+Ensure PostgreSQL database `pothole_tracker` exists and `backend/.env` matches your local credentials, then start `ml-service` first and run:
+```powershell
+cd backend
+Copy-Item .env.example .env   # if not created yet
+.\mvnw.cmd spring-boot:run
+```
+- Swagger UI: `http://localhost:8080/swagger-ui.html`
+- Health Check (DB + ML): `http://localhost:8080/actuator/health`
+- Tip on Windows: prefer `ML_SERVICE_BASE_URL=http://127.0.0.1:8001` to avoid IPv6 `localhost` fallback delays.
 
 ### Quick Start — `ml-service` (Phase 2)
 ```powershell
