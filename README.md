@@ -73,11 +73,25 @@ Never commit real `.env` files or secrets.
 | Phase | Branch | Status | Scope |
 | :--- | :--- | :--- | :--- |
 | **Phase 1** | `feat/phase-1-repo-setup` | Completed | Monorepo skeleton, `.gitignore`, env templates, baseline `README.md` |
-| **Phase 2** | `feat/phase-2-ml-service` | Planned | Stateless FastAPI YOLOv8 worker + `pytest` |
+| **Phase 2** | `feat/phase-2-ml-service` | Completed | Stateless FastAPI YOLOv8 worker + `pytest` |
 | **Phase 3** | `feat/phase-3-spring-backend` | Planned | Spring Boot REST API + PostgreSQL + Flyway + `RestClient` |
 | **Phase 4** | `feat/phase-4-react-frontend` | Planned | React + TypeScript SPA (Detect, Map, Reports, Detail, Dashboard) |
 | **Phase 5** | `feat/phase-5-security-admin` | Planned | Spring Security JWT, state machine, `/admin` triage, `scripts/dev.ps1` |
 | **Phase 6** | `feat/phase-6-testing-polish` | Planned | Automated failure/integration tests & final interview docs |
 
+### Quick Start — `ml-service` (Phase 2)
+```powershell
+cd ml-service
+.\.venv\Scripts\python.exe -m pip install --index-url https://download.pytorch.org/whl/cpu torch torchvision
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+Copy-Item .env.example .env
+# Copy your trained .pt file into ml-service/models/best.pt (or update MODEL_PATH)
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8001 --reload
+```
+Run tests:
+```powershell
+.\ml-service\.venv\Scripts\python.exe -m pytest ml-service/tests -v
+```
+
 ### Git Workflow
-Every phase runs on its own feature branch created from `main`, is verified against its exit criteria, committed cleanly on that branch, and merged back into `main` (`git merge --no-ff`).
+Every phase runs on its own feature branch created from `main`, is verified against its exit criteria, committed cleanly on that branch, merged back into `main` (`git merge --no-ff`), and the merged feature branch is deleted (`git branch -d <branch>`).
