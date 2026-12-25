@@ -75,9 +75,20 @@ Never commit real `.env` files or secrets.
 | **Phase 1** | `feat/phase-1-repo-setup` | Completed | Monorepo skeleton, `.gitignore`, env templates, baseline `README.md` |
 | **Phase 2** | `feat/phase-2-ml-service` | Completed | Stateless FastAPI YOLOv8 worker + `pytest` |
 | **Phase 3** | `feat/phase-3-spring-backend` | Completed | Spring Boot REST API + PostgreSQL + Flyway + `RestClient` |
-| **Phase 4** | `feat/phase-4-react-frontend` | Planned | React + TypeScript SPA (Detect, Map, Reports, Detail, Dashboard) |
+| **Phase 4** | `feat/phase-4-react-frontend` | Completed | React + TypeScript SPA (Detect, Map, Reports, Detail, Dashboard) |
 | **Phase 5** | `feat/phase-5-security-admin` | Planned | Spring Security JWT, state machine, `/admin` triage, `scripts/dev.ps1` |
 | **Phase 6** | `feat/phase-6-testing-polish` | Planned | Automated failure/integration tests & final interview docs |
+
+### Quick Start — `frontend` (Phase 4)
+With `ml-service` (`:8001`) and `backend` (`:8080`) running:
+```powershell
+cd frontend
+npm install
+Copy-Item .env.example .env   # if not created yet
+npm run dev
+```
+- App UI: `http://localhost:5173` (Detect `/`, Map `/map`, Reports `/reports`, Detail `/reports/:id`, Dashboard `/dashboard`)
+- Typecheck & build: `npm run typecheck` and `npm run build`
 
 ### Quick Start — `backend` (Phase 3)
 Ensure PostgreSQL database `pothole_tracker` exists and `backend/.env` matches your local credentials, then start `ml-service` first and run:
