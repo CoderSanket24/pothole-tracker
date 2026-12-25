@@ -1,0 +1,83 @@
+# Pothole Tracker
+
+A full-stack **Pothole Detection & Civic Tracking** platform using a clean polyglot microservices architecture: **React (Vite + TypeScript)** → **Spring Boot (Java)** → **FastAPI (Python / YOLOv8)**, backed by **PostgreSQL**.
+
+Users upload or capture a road photo, preview YOLOv8 bounding boxes and estimated severity before submitting, confirm location (EXIF GPS, browser GPS, or map pin), and track reported potholes across an interactive map, searchable explorer, analytics dashboard, and JWT-protected admin triage workflow.
+
+---
+
+## Architecture
+
+```mermaid
+flowchart LR
+    User["Browser / Mobile Camera"] --> FE["React + Vite + TS (SPA)"]
+    FE -->|"Public REST API + JWT"| SB["Spring Boot Core API"]
+    SB -->|"JPA + Flyway"| PG[("PostgreSQL")]
+    SB -->|"StorageService"| FS["Local Media (Swappable to S3 / GCS)"]
+    SB -->|"POST /internal/detect (API Key + Correlation ID)"| ML["FastAPI ML Microservice (Stateless)"]
+    ML --> YOLO["YOLOv8 Singleton (MODEL_PATH)"]
+    SB -.->|"Optional (Timeout + Cache)"| NOM["OSM Nominatim"]
+    FE -->|"Map Tiles"| OSM["OpenStreetMap"]
+```
+
+### Design Principles
+- **Single public gateway:** The browser talks only to Spring Boot (`:8080`). `ml-service` (`:8001`) is internal-only and protected by `X-Internal-API-Key`.
+- **Single database owner:** Only Spring Boot accesses PostgreSQL (via Spring Data JPA + Flyway). `ml-service` is completely stateless with zero DB connections or shared filesystem paths.
+- **Pluggable model:** Swap in any newly trained YOLOv8 `.pt` checkpoint via `MODEL_PATH` without modifying application code.
+- **Cloud-ready seams:** Storage lives behind `StorageService` (local disk now; swappable to S3/GCS later).
+
+---
+
+## Repository Structure
+
+```text
+pothole-tracker/
+├── backend/       # Spring Boot core API, PostgreSQL + Flyway, security, storage
+├── ml-service/    # Stateless FastAPI YOLOv8 inference worker + models/
+├── frontend/      # React + Vite + TypeScript + Tailwind CSS + Leaflet + Recharts
+├── scripts/       # Local dev launcher scripts
+├── .gitignore
+└── README.md
+```
+
+---
+
+## Local Prerequisites
+
+| Tool | Expected Version / Notes |
+| :--- | :--- |
+| **JDK** | JDK 25 (`C:\Program Files\Java\jdk-25.0.2`) — Maven Wrapper (`mvnw`) will be committed in Phase 3 |
+| **Python** | Python 3.13 (`ml-service/.venv` isolated virtual environment created in Phase 2) |
+| **Node.js** | Node 24+ with `npm` (frontend scaffolded in Phase 4) |
+| **PostgreSQL** | PostgreSQL 18 (`C:\Program Files\PostgreSQL\18`) — create a database named `pothole_tracker` before Phase 3 |
+| **Git** | Git 2.x |
+
+### Model Checkpoint Placement
+Trained `.pt` weights are gitignored by default (`ml-service/models/*.pt`). Before starting Phase 2, copy your chosen trained YOLOv8 checkpoint into `ml-service/models/` and point `MODEL_PATH` in `ml-service/.env` to it.
+
+---
+
+## Environment Templates
+
+Copy each example file to `.env` before running its corresponding service:
+- `backend/.env.example` → `backend/.env`
+- `ml-service/.env.example` → `ml-service/.env`
+- `frontend/.env.example` → `frontend/.env`
+
+Never commit real `.env` files or secrets.
+
+---
+
+## Build Roadmap (Phase by Phase)
+
+| Phase | Branch | Status | Scope |
+| :--- | :--- | :--- | :--- |
+| **Phase 1** | `feat/phase-1-repo-setup` | Completed | Monorepo skeleton, `.gitignore`, env templates, baseline `README.md` |
+| **Phase 2** | `feat/phase-2-ml-service` | Planned | Stateless FastAPI YOLOv8 worker + `pytest` |
+| **Phase 3** | `feat/phase-3-spring-backend` | Planned | Spring Boot REST API + PostgreSQL + Flyway + `RestClient` |
+| **Phase 4** | `feat/phase-4-react-frontend` | Planned | React + TypeScript SPA (Detect, Map, Reports, Detail, Dashboard) |
+| **Phase 5** | `feat/phase-5-security-admin` | Planned | Spring Security JWT, state machine, `/admin` triage, `scripts/dev.ps1` |
+| **Phase 6** | `feat/phase-6-testing-polish` | Planned | Automated failure/integration tests & final interview docs |
+
+### Git Workflow
+Every phase runs on its own feature branch created from `main`, is verified against its exit criteria, committed cleanly on that branch, and merged back into `main` (`git merge --no-ff`).
