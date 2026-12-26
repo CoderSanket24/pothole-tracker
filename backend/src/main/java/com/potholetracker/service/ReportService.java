@@ -1,5 +1,6 @@
 package com.potholetracker.service;
 
+import com.potholetracker.config.AppProperties;
 import com.potholetracker.dto.BoundingBoxDto;
 import com.potholetracker.dto.CreateReportRequest;
 import com.potholetracker.dto.DetectionItemDto;
@@ -8,7 +9,10 @@ import com.potholetracker.dto.PagedResponse;
 import com.potholetracker.dto.ReportDetailResponse;
 import com.potholetracker.dto.ReportSummaryResponse;
 import com.potholetracker.dto.StatusHistoryItemDto;
+import com.potholetracker.dto.UpdateReportStatusRequest;
 import com.potholetracker.dto.UpvoteResponse;
+import java.io.IOException;
+import org.springframework.web.multipart.MultipartFile;
 import com.potholetracker.entity.DetectionEntity;
 import com.potholetracker.entity.ReportEntity;
 import com.potholetracker.entity.ReportStatus;
@@ -54,6 +58,8 @@ public class ReportService {
     private final ReportStatusHistoryRepository historyRepository;
     private final StagedDetectionRepository stagedRepository;
     private final StorageService storageService;
+    private final ReportStateMachine stateMachine;
+    private final AppProperties.Storage storageProps;
     private final ObjectMapper objectMapper;
 
     public ReportService(
@@ -61,12 +67,16 @@ public class ReportService {
             ReportStatusHistoryRepository historyRepository,
             StagedDetectionRepository stagedRepository,
             StorageService storageService,
+            ReportStateMachine stateMachine,
+            AppProperties properties,
             ObjectMapper objectMapper
     ) {
         this.reportRepository = reportRepository;
         this.historyRepository = historyRepository;
         this.stagedRepository = stagedRepository;
         this.storageService = storageService;
+        this.stateMachine = stateMachine;
+        this.storageProps = properties.storage();
         this.objectMapper = objectMapper;
     }
 
@@ -256,6 +266,118 @@ public class ReportService {
         }
         int total = reportRepository.findUpvoteCount(reportId).orElse(0);
         return new UpvoteResponse(reportId, total, inserted > 0);
+    }
+
+    @Transactional
+    public ReportDetailResponse updateStatus(UUID reportId, UpdateReportStatusRequest request, UUID adminUserId) {
+        ReportEntity report = reportRepository.findByIdWithDetections(reportId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Report Not Found", "Report does not exist."));
+
+        ReportStatus previousStatus = report.getStatus();
+        stateMachine.validateTransition(previousStatus, request.status());
+
+        OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        report.transitionTo(request.status(), now);
+        report.addStatusHistory(new ReportStatusHistoryEntity(
+                previousStatus,
+                request.status(),
+                cleanNullable(request.note()),
+                adminUserId,
+                now
+        ));
+        reportRepository.saveAndFlush(report);
+        List<ReportStatusHistoryEntity> history = historyRepository.findByReportIdOrderByChangedAtAsc(reportId);
+        return toDetailResponse(report, history);
+    }
+
+    @Transactional
+    public ReportDetailResponse uploadRepairPhoto(UUID reportId, MultipartFile file) {
+        if (file == null || file.isEmpty()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Empty File", "Please upload a non-empty repair photo.");
+        }
+        if (file.getSize() > storageProps.maxUploadBytes()) {
+            throw new ApiException(
+                    HttpStatus.PAYLOAD_TOO_LARGE,
+                    "File Too Large",
+                    "Image exceeds maximum size of %d MB.".formatted(storageProps.maxUploadMb())
+            );
+        }
+
+        byte[] bytes;
+        try {
+            bytes = file.getBytes();
+        } catch (IOException ex) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Unreadable File", "Failed to read uploaded image.", ex);
+        }
+
+        String ext = detectImageExtension(bytes);
+        if (ext == null) {
+            throw new ApiException(
+                    HttpStatus.UNSUPPORTED_MEDIA_TYPE,
+                    "Unsupported Media Type",
+                    "Repair photo must be a valid JPEG, PNG, or WEBP image."
+            );
+        }
+
+        ReportEntity report = reportRepository.findByIdWithDetections(reportId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Report Not Found", "Report does not exist."));
+
+        String previousKey = report.getRepairedImageKey();
+        String newKey = reportId + "_repaired_" + UUID.randomUUID().toString().substring(0, 8) + "." + ext;
+        storageService.save(StorageService.BUCKET_REPORTS, newKey, bytes);
+
+        OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        report.updateRepairedImageKey(newKey, now);
+        try {
+            reportRepository.saveAndFlush(report);
+        } catch (RuntimeException ex) {
+            storageService.deleteQuietly(StorageService.BUCKET_REPORTS, newKey);
+            throw ex;
+        }
+        if (previousKey != null && !previousKey.equals(newKey)) {
+            storageService.deleteQuietly(StorageService.BUCKET_REPORTS, previousKey);
+        }
+
+        List<ReportStatusHistoryEntity> history = historyRepository.findByReportIdOrderByChangedAtAsc(reportId);
+        return toDetailResponse(report, history);
+    }
+
+    @Transactional
+    public void deleteReport(UUID reportId) {
+        ReportEntity report = reportRepository.findById(reportId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Report Not Found", "Report does not exist."));
+
+        String origKey = report.getOriginalImageKey();
+        String annKey = report.getAnnotatedImageKey();
+        String repairedKey = report.getRepairedImageKey();
+
+        reportRepository.delete(report);
+        reportRepository.flush();
+
+        storageService.deleteQuietly(StorageService.BUCKET_REPORTS, origKey);
+        storageService.deleteQuietly(StorageService.BUCKET_REPORTS, annKey);
+        storageService.deleteQuietly(StorageService.BUCKET_REPORTS, repairedKey);
+    }
+
+    private String detectImageExtension(byte[] data) {
+        if (data.length >= 3
+                && (data[0] & 0xFF) == 0xFF
+                && (data[1] & 0xFF) == 0xD8
+                && (data[2] & 0xFF) == 0xFF) {
+            return "jpg";
+        }
+        if (data.length >= 8
+                && (data[0] & 0xFF) == 0x89
+                && data[1] == 0x50 && data[2] == 0x4E && data[3] == 0x47
+                && data[4] == 0x0D && data[5] == 0x0A && data[6] == 0x1A && data[7] == 0x0A) {
+            return "png";
+        }
+        if (data.length >= 12
+                && data[0] == 'R' && data[1] == 'I' && data[2] == 'F' && data[3] == 'F'
+                && data[8] == 'W' && data[9] == 'E' && data[10] == 'B' && data[11] == 'P') {
+            return "webp";
+        }
+        return null;
     }
 
     public String formatCsv(List<ReportSummaryResponse> reports) {

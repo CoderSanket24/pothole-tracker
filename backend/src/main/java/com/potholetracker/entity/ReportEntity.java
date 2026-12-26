@@ -156,6 +156,19 @@ public class ReportEntity {
         history.setReport(this);
     }
 
+    public void transitionTo(ReportStatus nextStatus, OffsetDateTime now) {
+        this.status = nextStatus;
+        this.updatedAt = now;
+        if (nextStatus == ReportStatus.RESOLVED) {
+            this.resolvedAt = now;
+        }
+    }
+
+    public void updateRepairedImageKey(String repairedImageKey, OffsetDateTime now) {
+        this.repairedImageKey = repairedImageKey;
+        this.updatedAt = now;
+    }
+
     public UUID getId() { return id; }
     public String getCode() { return code; }
     public String getTitle() { return title; }

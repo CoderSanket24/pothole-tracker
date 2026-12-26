@@ -179,3 +179,21 @@ export interface HealthSnapshot {
   mlStatus: string;
   modelName: string | null;
 }
+
+export interface AuthUserResponse {
+  id: string;
+  username: string;
+  role: 'ADMIN';
+}
+
+export interface LoginResponse {
+  accessToken: string;
+  tokenType: string;
+  expiresAt: string;
+  user: AuthUserResponse;
+}
+
+export interface UpdateReportStatusRequest {
+  status: ReportStatus;
+  note?: string;
+}

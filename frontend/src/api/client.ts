@@ -1,8 +1,11 @@
+import { clearAuthSession, getAuthToken } from '../lib/auth';
 import { getClientId } from '../lib/clientId';
 import type {
+  AuthUserResponse,
   CreateReportRequest,
   DetectionPreviewResponse,
   HealthSnapshot,
+  LoginResponse,
   NearbyReportDto,
   PagedResponse,
   ProblemDetailPayload,
@@ -12,6 +15,7 @@ import type {
   ReverseGeocodeResponse,
   SeverityLevel,
   StatsResponse,
+  UpdateReportStatusRequest,
   UpvoteResponse,
 } from '../types/api';
 
@@ -103,6 +107,34 @@ async function requestJson<T>(
     throw await parseError(res);
   }
   return (await res.json()) as T;
+}
+
+function authHeaders(extra?: Record<string, string>): Record<string, string> {
+  const token = getAuthToken();
+  const headers: Record<string, string> = { ...extra };
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+  return headers;
+}
+
+async function requestVoid(path: string, options?: RequestInit): Promise<void> {
+  let res: Response;
+  try {
+    res = await fetch(buildUrl(path), options);
+  } catch {
+    throw new ApiClientError(
+      0,
+      'Network Error',
+      'Could not reach the backend API. Make sure Spring Boot is running on port 8080.',
+    );
+  }
+  if (!res.ok) {
+    if (res.status === 401) {
+      clearAuthSession();
+    }
+    throw await parseError(res);
+  }
 }
 
 export interface ReportFilterParams {
@@ -216,5 +248,57 @@ export const api = {
 
   getStats(days = 30): Promise<StatsResponse> {
     return requestJson<StatsResponse>('/api/stats', undefined, { days });
+  },
+
+  login(username: string, password: string): Promise<LoginResponse> {
+    return requestJson<LoginResponse>('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password }),
+    });
+  },
+
+  async getMe(): Promise<AuthUserResponse> {
+    try {
+      return await requestJson<AuthUserResponse>('/api/auth/me', {
+        headers: authHeaders(),
+      });
+    } catch (err) {
+      if (err instanceof ApiClientError && err.status === 401) {
+        clearAuthSession();
+      }
+      throw err;
+    }
+  },
+
+  updateReportStatus(
+    id: string,
+    payload: UpdateReportStatusRequest,
+  ): Promise<ReportDetailResponse> {
+    return requestJson<ReportDetailResponse>(`/api/reports/${encodeURIComponent(id)}/status`, {
+      method: 'PATCH',
+      headers: authHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify(payload),
+    });
+  },
+
+  uploadRepairPhoto(id: string, file: File): Promise<ReportDetailResponse> {
+    const formData = new FormData();
+    formData.append('file', file);
+    return requestJson<ReportDetailResponse>(
+      `/api/reports/${encodeURIComponent(id)}/repair-photo`,
+      {
+        method: 'POST',
+        headers: authHeaders(),
+        body: formData,
+      },
+    );
+  },
+
+  deleteReport(id: string): Promise<void> {
+    return requestVoid(`/api/reports/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      headers: authHeaders(),
+    });
   },
 };

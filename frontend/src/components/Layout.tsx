@@ -6,6 +6,7 @@ import {
   FileText,
   Map as MapIcon,
   Menu,
+  ShieldCheck,
   X,
 } from 'lucide-react';
 import { api } from '../api/client';
@@ -16,6 +17,7 @@ const NAV_ITEMS = [
   { to: '/map', label: 'Map', icon: MapIcon, end: false },
   { to: '/reports', label: 'Reports', icon: FileText, end: false },
   { to: '/dashboard', label: 'Dashboard', icon: BarChart3, end: false },
+  { to: '/admin', label: 'Admin', icon: ShieldCheck, end: false },
 ];
 
 export function Layout() {

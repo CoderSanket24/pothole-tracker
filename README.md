@@ -76,8 +76,21 @@ Never commit real `.env` files or secrets.
 | **Phase 2** | `feat/phase-2-ml-service` | Completed | Stateless FastAPI YOLOv8 worker + `pytest` |
 | **Phase 3** | `feat/phase-3-spring-backend` | Completed | Spring Boot REST API + PostgreSQL + Flyway + `RestClient` |
 | **Phase 4** | `feat/phase-4-react-frontend` | Completed | React + TypeScript SPA (Detect, Map, Reports, Detail, Dashboard) |
-| **Phase 5** | `feat/phase-5-security-admin` | Planned | Spring Security JWT, state machine, `/admin` triage, `scripts/dev.ps1` |
+| **Phase 5** | `feat/phase-5-security-admin` | Completed | Spring Security JWT, state machine, `/admin` triage, `scripts/dev.ps1` |
 | **Phase 6** | `feat/phase-6-testing-polish` | Planned | Automated failure/integration tests & final interview docs |
+
+### One-Command Local Launch (Phase 5)
+```powershell
+.\scripts\dev.ps1
+```
+Launches `ml-service` (`:8001`), Spring Boot (`:8080`), and Vite (`:5173`) in separate PowerShell windows. Sign in at `http://localhost:5173/admin` using `ADMIN_USERNAME` and `ADMIN_PASSWORD` from `backend/.env` (seed created idempotently on startup with BCrypt; `JWT_SECRET` must be at least 32 bytes).
+
+### Admin Endpoints (`ROLE_ADMIN` Bearer JWT)
+- `POST /api/auth/login` — issue signed HS256 JWT
+- `GET /api/auth/me` — current authenticated admin profile
+- `PATCH /api/reports/{id}/status` — enforces `OPEN → VERIFIED → IN_PROGRESS → RESOLVED` / `REJECTED` (`409` on illegal transitions)
+- `POST /api/reports/{id}/repair-photo` — magic-byte validated JPEG/PNG/WEBP upload
+- `DELETE /api/reports/{id}` — deletes report row and stored images
 
 ### Quick Start — `frontend` (Phase 4)
 With `ml-service` (`:8001`) and `backend` (`:8080`) running:

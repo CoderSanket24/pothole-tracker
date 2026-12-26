@@ -195,6 +195,26 @@ export function ReportDetailPage() {
             )}
           </div>
 
+          {report.repairedImageUrl && (
+            <div className="overflow-hidden rounded-2xl border border-emerald-200 bg-white shadow-sm">
+              <div className="flex items-center justify-between border-b border-emerald-100 bg-emerald-50/70 px-5 py-3">
+                <h2 className="text-sm font-semibold text-emerald-950">
+                  After-Repair Verification Photo
+                </h2>
+                <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
+                  Admin Uploaded
+                </span>
+              </div>
+              <div className="bg-slate-950">
+                <img
+                  src={resolveMediaUrl(report.repairedImageUrl)}
+                  alt={`After-repair photo for ${report.code}`}
+                  className="mx-auto max-h-[420px] w-full object-contain"
+                />
+              </div>
+            </div>
+          )}
+
           {report.description && (
             <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
               <h2 className="mb-2 text-sm font-semibold text-slate-900">Reporter Notes</h2>

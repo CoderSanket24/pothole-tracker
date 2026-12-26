@@ -8,7 +8,9 @@ public record AppProperties(
         Cors cors,
         MlService mlService,
         Storage storage,
-        Geocoding geocoding
+        Geocoding geocoding,
+        Security security,
+        RateLimit rateLimit
 ) {
     public record Cors(List<String> allowedOrigins) {}
 
@@ -34,5 +36,17 @@ public record AppProperties(
             String baseUrl,
             String userAgent,
             int timeoutMs
+    ) {}
+
+    public record Security(
+            String jwtSecret,
+            int jwtExpirationMinutes,
+            String adminUsername,
+            String adminPassword
+    ) {}
+
+    public record RateLimit(
+            int detectMaxRequests,
+            int detectWindowSeconds
     ) {}
 }

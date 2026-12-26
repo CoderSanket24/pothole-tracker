@@ -65,6 +65,14 @@ app:
     base-url: ${GEOCODING_BASE_URL:https://nominatim.openstreetmap.org}
     user-agent: ${GEOCODING_USER_AGENT:pothole-tracker-local-dev/1.0}
     timeout-ms: ${GEOCODING_TIMEOUT_MS:4000}
+  security:
+    jwt-secret: ${JWT_SECRET:}
+    jwt-expiration-minutes: ${JWT_EXPIRATION_MINUTES:60}
+    admin-username: ${ADMIN_USERNAME:admin}
+    admin-password: ${ADMIN_PASSWORD:}
+  rate-limit:
+    detect-max-requests: ${DETECT_RATE_LIMIT_MAX:15}
+    detect-window-seconds: ${DETECT_RATE_LIMIT_WINDOW_SECONDS:60}
 
 logging:
   pattern:
