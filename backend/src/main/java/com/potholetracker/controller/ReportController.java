@@ -5,11 +5,13 @@ import com.potholetracker.dto.NearbyReportDto;
 import com.potholetracker.dto.PagedResponse;
 import com.potholetracker.dto.ReportDetailResponse;
 import com.potholetracker.dto.ReportSummaryResponse;
+import com.potholetracker.dto.UpdateReportStatusRequest;
 import com.potholetracker.dto.UpvoteResponse;
 import com.potholetracker.entity.ReportStatus;
 import com.potholetracker.entity.SeverityLevel;
 import com.potholetracker.service.ReportService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -22,15 +24,22 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 @RestController
 @RequestMapping("/api/reports")
@@ -114,5 +123,38 @@ public class ReportController {
                 ? "cid:" + clientId.trim()
                 : "ipua:" + request.getRemoteAddr() + "|" + (userAgent != null ? userAgent : "");
         return reportService.upvote(id, identifier);
+    }
+
+    @PatchMapping("/{id}/status")
+    @PreAuthorize("hasRole('ADMIN')")
+    @SecurityRequirement(name = "bearerAuth")
+    @Operation(summary = "Transition report status (ADMIN only, enforces server-side state machine)")
+    public ReportDetailResponse updateStatus(
+            @PathVariable UUID id,
+            @Valid @RequestBody UpdateReportStatusRequest request,
+            @AuthenticationPrincipal Jwt jwt
+    ) {
+        UUID adminUserId = UUID.fromString(jwt.getSubject());
+        return reportService.updateStatus(id, request, adminUserId);
+    }
+
+    @PostMapping(value = "/{id}/repair-photo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasRole('ADMIN')")
+    @SecurityRequirement(name = "bearerAuth")
+    @Operation(summary = "Upload an after-repair photo for a report (ADMIN only)")
+    public ReportDetailResponse uploadRepairPhoto(
+            @PathVariable UUID id,
+            @RequestPart("file") MultipartFile file
+    ) {
+        return reportService.uploadRepairPhoto(id, file);
+    }
+
+    @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    @SecurityRequirement(name = "bearerAuth")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(summary = "Delete a report and its stored images (ADMIN only)")
+    public void delete(@PathVariable UUID id) {
+        reportService.deleteReport(id);
     }
 }
