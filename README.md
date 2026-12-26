@@ -77,7 +77,7 @@ Never commit real `.env` files or secrets.
 | **Phase 3** | `feat/phase-3-spring-backend` | Completed | Spring Boot REST API + PostgreSQL + Flyway + `RestClient` |
 | **Phase 4** | `feat/phase-4-react-frontend` | Completed | React + TypeScript SPA (Detect, Map, Reports, Detail, Dashboard) |
 | **Phase 5** | `feat/phase-5-security-admin` | Completed | Spring Security JWT, state machine, `/admin` triage, `scripts/dev.ps1` |
-| **Phase 6** | `feat/phase-6-testing-polish` | Planned | Automated failure/integration tests & final interview docs |
+| **Phase 6** | `feat/phase-6-testing-polish` | Completed | Automated failure/integration tests & final interview docs |
 
 ### One-Command Local Launch (Phase 5)
 ```powershell
@@ -91,6 +91,58 @@ Launches `ml-service` (`:8001`), Spring Boot (`:8080`), and Vite (`:5173`) in se
 - `PATCH /api/reports/{id}/status` — enforces `OPEN → VERIFIED → IN_PROGRESS → RESOLVED` / `REJECTED` (`409` on illegal transitions)
 - `POST /api/reports/{id}/repair-photo` — magic-byte validated JPEG/PNG/WEBP upload
 - `DELETE /api/reports/{id}` — deletes report row and stored images
+
+---
+
+## API Summary
+
+| Layer | Method | Endpoint | Access |
+| :--- | :--- | :--- | :--- |
+| **Spring Boot** | `GET` | `/actuator/health` | Public (DB + `mlService` health) |
+| **Spring Boot** | `POST` | `/api/detect?conf=` | Public (rate-limited per IP) |
+| **Spring Boot** | `GET` | `/api/media/{bucket}/{key}` | Public (path-traversal guarded) |
+| **Spring Boot** | `GET` | `/api/geocode/reverse?lat=&lon=` | Public (cached, timeout fallback) |
+| **Spring Boot** | `GET` | `/api/reports/nearby?lat=&lon=&radiusM=` | Public (Haversine duplicate check) |
+| **Spring Boot** | `POST` | `/api/reports` | Public (promotes staged detection) |
+| **Spring Boot** | `GET` | `/api/reports` / `/api/reports/export` / `/api/reports/{id}` | Public |
+| **Spring Boot** | `POST` | `/api/reports/{id}/upvote` | Public (atomic + deduplicated) |
+| **Spring Boot** | `GET` | `/api/stats?days=30` | Public (PostgreSQL aggregations) |
+| **Spring Boot** | `POST` | `/api/auth/login` | Public |
+| **Spring Boot** | `GET` | `/api/auth/me` | Authenticated |
+| **Spring Boot** | `PATCH` | `/api/reports/{id}/status` | `ROLE_ADMIN` |
+| **Spring Boot** | `POST` | `/api/reports/{id}/repair-photo` | `ROLE_ADMIN` |
+| **Spring Boot** | `DELETE` | `/api/reports/{id}` | `ROLE_ADMIN` |
+| **FastAPI (Internal)** | `GET` | `/health` | Internal only |
+| **FastAPI (Internal)** | `POST` | `/internal/detect` | `X-Internal-API-Key` |
+
+---
+
+## Automated Tests
+
+```powershell
+# Backend (JUnit 5, Mockito, MockRestServiceServer, MockMvc, PostgreSQL integration)
+cd backend
+.\mvnw.cmd test
+
+# ML service (pytest unit + API + real best.pt smoke test, using your Python env)
+pytest ml-service/tests -v
+
+# Frontend (TypeScript, Vitest + React Testing Library, production build)
+cd frontend
+npm run typecheck
+npm test
+npm run build
+```
+
+---
+
+## Interview & Architecture Highlights
+
+- **Polyglot separation of concerns:** Spring Boot owns transactional state, PostgreSQL, Flyway migrations, security, and lifecycle rules; FastAPI is a stateless ML worker owning PyTorch/YOLOv8 inference—scalable independently later (e.g., GPU/ONNX nodes on AWS or GCP).
+- **Resilience & observability:** Spring `RestClient` enforces explicit connect/read timeouts, maps timeouts (`504`) and outages (`503`) to RFC 7807 `ProblemDetail` responses, and propagates `X-Correlation-ID` via SLF4J `MDC` into FastAPI `contextvars` logs.
+- **PostgreSQL-native correctness:** Sequence-backed `PH-YYYY-XXXX` report codes, partial geo index + Haversine nearby duplicate checks, unique `(report_id, client_token)` + atomic `upvotes = upvotes + 1`, `COUNT(*) FILTER (WHERE ...)` analytics, and `JSONB` preview staging with hourly `@Scheduled` TTL cleanup.
+- **Security hardening:** Spring Security stateless HS256 JWT (`oauth2-resource-server` + Nimbus), BCrypt seeding from env vars, defense-in-depth `@PreAuthorize`, strict server-side status state machine (`409 Conflict` on illegal jumps), per-IP sliding-window rate limiting on `/api/detect` (`429` + `Retry-After`), magic-byte upload verification, path-traversal guards, CSV formula-injection neutralization, and EXIF auto-rotation + metadata stripping.
+- **Explainable ML UX:** Two-step *Detect → Preview → Submit* prevents test-photo pollution; severity (`LOW`/`MEDIUM`/`HIGH`) is derived transparently from bounding-box coverage and count rather than uncalibrated depth estimates.
 
 ### Quick Start — `frontend` (Phase 4)
 With `ml-service` (`:8001`) and `backend` (`:8080`) running:
